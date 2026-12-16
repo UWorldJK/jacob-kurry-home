@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ACTS } from './story';
+import { arcade, goldenTemple } from './temple';
 import { envMat, glow, lerp, makeEnv, mixColor, range, sky, smooth, GLSL_NOISE, type Input, type World } from './util';
 
 /** Ten days, ten lamps on still water. The flames settle and grow when you stop moving. */
@@ -7,12 +8,13 @@ export class Silence implements World {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
   private env = makeEnv();
+  private warm = { value: 0 };
   private lamps: { group: THREE.Group; flame: THREE.ShaderMaterial; halo: THREE.Mesh; mirror: THREE.Mesh }[] = [];
 
   constructor() {
     const { env, scene } = this;
-    env.uFogDen.value = 0.018;
-    env.uFogFall.value = 0.12;
+    env.uFogDen.value = 0.0085;
+    env.uFogFall.value = 0.07;
     env.uGlow.value = 0.5;
     env.uSun.value.set(0.25, 0.04, -1).normalize();
     scene.add(sky(env));
@@ -27,21 +29,21 @@ export class Silence implements World {
           void main(){ vec3 r=vW-cameraPosition; float d=length(r); float g=pow(1.-abs(r.y)/d,5.);
           float n=vnoise(vec2(vW.x*.7,vW.z*2.6)+vec2(uTime*.12,uTime*.2));
           vec3 c=mix(uSkyTop*.42,uFog,clamp(g+(n-.5)*.16*(1.-g),0.,1.));
-          gl_FragColor=vec4(c,mix(.62,1.,smoothstep(12.,70.,d))); }`,
+          gl_FragColor=vec4(c,mix(.6,.5,smoothstep(8.,30.,d))+.5*smoothstep(60.,130.,d)); }`,
       }),
     );
     scene.add(water);
 
-    // Far hills, as flat layers in the mist.
-    for (let k = 0; k < 3; k++) {
-      const g = new THREE.PlaneGeometry(340, 1, 160, 1);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++)
-        if (p.getY(i) > 0) p.setY(i, 5 + k * 5 + Math.sin(p.getX(i) * 0.035 + k * 2) * 3 + Math.sin(p.getX(i) * 0.09 + k * 5) * 1.6);
-        else p.setY(i, 0);
-      const m = new THREE.Mesh(g, envMat(env, { color: '#24344a', side: THREE.DoubleSide }));
-      m.position.z = -60 - k * 34;
-      scene.add(m);
+    // The temple stands in its pool, so everything is built twice: once above the water, once below.
+    for (const flip of [1, -1]) {
+      const set = new THREE.Group();
+      const temple = goldenTemple(env, this.warm);
+      temple.scale.setScalar(1.25);
+      temple.rotation.y = -0.32;
+      set.add(temple, arcade(env, this.warm));
+      set.position.set(5.5, 0, -33);
+      set.scale.y = flip;
+      scene.add(set);
     }
 
     const bowl = new THREE.LatheGeometry([[0, 0], [0.2, 0.01], [0.34, 0.1], [0.4, 0.2], [0.36, 0.2], [0.3, 0.12], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 28);
@@ -58,9 +60,9 @@ export class Silence implements World {
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         vertexShader: `varying vec2 vUv; uniform float uLean,uOn,uStill,uTime,uSeed; void main(){ vUv=uv; float h=uv.y; float j=sin(uTime*9.+uSeed)*sin(uTime*5.3+uSeed*2.)*(1.-uStill)*.07;
-          vec3 p=position; p.y*=(.55+.65*uStill)*uOn; p.x+=(uLean*.35+j)*h*h;
+          vec3 p=position; p.y*=(.5+.4*uStill)*uOn; p.x+=(uLean*.35+j)*h*h;
           vec4 c=modelViewMatrix*vec4(0.,p.y,0.,1.); c.x+=p.x; gl_Position=projectionMatrix*c; }`,
-        fragmentShader: `varying vec2 vUv; uniform float uOn; void main(){ float y=vUv.y; float w=.36*pow(y+.04,.45)*pow(max(1.-y,0.),.85); float d=abs(vUv.x-.5)/max(w,.001);
+        fragmentShader: `varying vec2 vUv; uniform float uOn; void main(){ float y=vUv.y; float w=.5*pow(y+.04,.45)*pow(max(1.-y,0.),.85); float d=abs(vUv.x-.5)/max(w,.001);
           float a=smoothstep(1.,.25,d)*smoothstep(0.,.1,y); vec3 c=mix(vec3(1.,.42,.1),vec3(1.,.86,.55),smoothstep(.9,.0,d)*(1.-y*.5)); gl_FragColor=vec4(c*a*2.6*uOn,a*uOn); }`,
       });
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1).translate(0, 0.5, 0), flame);
@@ -68,8 +70,8 @@ export class Silence implements World {
       const halo = glow('#ff9d45', 5, 0.5);
       halo.position.y = 0.5;
       group.add(b, f, halo);
-      const z = 3 - i * 2.9;
-      const x = Math.sin(i * 0.62 - 0.5) * (1.5 + i * 0.32);
+      const z = 3.2 - i * 2.35;
+      const x = Math.sin(i * 0.62 - 0.5) * 1.7 + i * 0.36;
       const mirror = new THREE.Mesh(bowl, mat);
       const mf = new THREE.Mesh(f.geometry, flame);
       const refl = new THREE.Group();
@@ -88,10 +90,11 @@ export class Silence implements World {
     const t = range(T, a + 0.7, b - 0.8);
     const { env } = this;
     env.uTime.value = input.time;
-    mixColor(env.uFog.value, '#1f2d4a', '#d8a98c', smooth(t, 0.25, 1));
+    mixColor(env.uFog.value, '#1f2d4a', '#e0b091', smooth(t, 0.25, 1));
     mixColor(env.uSkyTop.value, '#0f1a32', '#54709a', smooth(t, 0.2, 1));
     mixColor(env.uSunCol.value, '#1d2c48', '#ffc59a', smooth(t, 0.4, 1));
     mixColor(env.uAmb.value, '#1a2740', '#8c8fa6', t);
+    this.warm.value = lerp(0.25, 0.8, smooth(t, 0, 0.6)) * (0.8 + 0.35 * input.still);
     this.lamps.forEach((l, i) => {
       const on = smooth(t, i * 0.092, i * 0.092 + 0.06);
       const u = l.flame.uniforms;
@@ -103,7 +106,8 @@ export class Silence implements World {
       l.group.position.y = Math.sin(input.time * 0.7 + i) * 0.012;
     });
     const cam = this.camera;
-    cam.position.set(lerp(-0.6, 0.9, t) + input.x * 0.25, lerp(1.25, 3.3, smooth(t)) + input.y * 0.12, lerp(8.2, 9.4, t));
-    cam.lookAt(lerp(0.2, 0.6, t), lerp(0.75, 0.4, t), -7);
+    cam.position.set(lerp(-0.6, 0.9, t) + input.x * 0.25, lerp(1.5, 3, smooth(t)) + input.y * 0.12, lerp(8.2, 9.4, t));
+    const narrow = input.aspect < 0.9;
+    cam.lookAt(narrow ? 2.6 : lerp(0.8, 1.4, t), lerp(2.1, 1.7, t), -14);
   }
 }
