@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import landTopo from 'world-atlas/land-50m.json';
-import { BOULDER, HOPS, INDIA, NEPAL, PARIS, SPIN, hopT, type Place } from './story';
+import { ACTS, BOULDER, HOPS, INDIA, NEPAL, PARIS, SPIN, hopT, type Place } from './story';
 import { GLSL_NOISE, clamp, glow, lerp, range, ridged, rng, routeMat, smooth, type Input, type World } from './util';
 
 export function toVec(lat: number, lng: number, r = 1, out = new THREE.Vector3()) {
@@ -23,13 +23,30 @@ function landTexture() {
     const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [];
     for (const poly of polys)
       for (const ring of poly) {
+        // Unwrap rings that cross the date line, then draw them on both edges of the map.
+        const pts: [number, number][] = [];
+        let turn = 0;
         ring.forEach(([x, y], i) => {
-          const px = ((x + 180) / 360) * w;
-          const py = ((90 - y) / 180) * h;
-          if (i) path.lineTo(px, py);
-          else path.moveTo(px, py);
+          if (i) {
+            const d = x - ring[i - 1][0];
+            if (d > 180) turn -= 360;
+            else if (d < -180) turn += 360;
+          }
+          pts.push([x + turn, y]);
         });
-        path.closePath();
+        // Antarctica circles the pole, so close it along the bottom.
+        if (turn) pts.push([pts[pts.length - 1][0], -90], [pts[0][0], -90]);
+        const xs = pts.map((p) => p[0]);
+        for (const shift of [-360, 0, 360]) {
+          if (Math.max(...xs) + shift < -180 || Math.min(...xs) + shift > 180) continue;
+          pts.forEach(([x, y], i) => {
+            const px = ((x + shift + 180) / 360) * w;
+            const py = ((90 - y) / 180) * h;
+            if (i) path.lineTo(px, py);
+            else path.moveTo(px, py);
+          });
+          path.closePath();
+        }
       }
   }
   const c = document.createElement('canvas');
@@ -54,8 +71,8 @@ type Key = { T: number; lat: number; lng: number; dist: number; tilt?: number; o
 
 /** Camera stops. Longitudes are unwrapped so lerping takes the route a plane would. */
 const KEYS: Key[] = [
-  { T: -1, lat: 36.2, lng: -98.5, dist: 1.052, tilt: 1 },
-  { T: 1.1, lat: 35.2, lng: -97.5, dist: 1.075, tilt: 1 },
+  { T: -1, lat: 38.2, lng: -97.6, dist: 1.04, tilt: 1 },
+  { T: 1.1, lat: 37.2, lng: -96.6, dist: 1.06, tilt: 1 },
   { T: 2.3, lat: 34, lng: -84, dist: 2.7, ox: -0.45 },
   { T: 3.3, lat: 40, lng: -5, dist: 2.7, ox: -0.45 },
   { T: 4.4, lat: 24, lng: 72, dist: 2.4, ox: -0.3 },
@@ -69,17 +86,17 @@ const KEYS: Key[] = [
     dist: h.lng < -30 ? 2.75 : 2.15,
     ox: -0.22,
   })),
-  { T: SPIN[0], lat: 24, lng: -22, dist: 3.1, ox: -0.5 },
-  { T: SPIN[1], lat: 24, lng: -18, dist: 3.1, ox: -0.5 },
+  { T: SPIN[0], lat: 24, lng: -22, dist: 3.2, ox: -0.66 },
+  { T: SPIN[1], lat: 24, lng: -18, dist: 3.2, ox: -0.66 },
   { T: 24.2, lat: 45, lng: 4, dist: 1.9, ox: -0.25 },
   { T: 25.0, lat: 48.86, lng: 2.35, dist: 1.1 },
   { T: 36.4, lat: 48.86, lng: 2.35, dist: 1.12 },
   { T: 37.3, lat: 46, lng: -35, dist: 2.5, ox: -0.4 },
   { T: 38.5, lat: 40, lng: -100, dist: 2.0, ox: -0.25 },
   { T: 39.4, lat: 40.01, lng: -105.27, dist: 1.12 },
-  { T: 45.4, lat: 39, lng: -104, dist: 1.2 },
-  { T: 47.2, lat: 26, lng: -78, dist: 3.0, ox: 0.62 },
-  { T: 60, lat: 26, lng: -78, dist: 3.0, ox: 0.62 },
+  { T: ACTS.globeEnd[0], lat: 30, lng: -40, dist: 5.2 },
+  { T: ACTS.globeEnd[0] + 1.8, lat: 30, lng: -84, dist: 3.3, ox: -0.72 },
+  { T: ACTS.globeEnd[0] + 20, lat: 30, lng: -84, dist: 3.3, ox: -0.72 },
 ];
 
 type Pin = { place: Place; pos: THREE.Vector3; T: number; mesh: THREE.Mesh; key: string };
@@ -98,6 +115,7 @@ export class Globe implements World {
   private earth: THREE.ShaderMaterial;
   private stems: { key: string; group: THREE.Group; light: THREE.Mesh }[] = [];
   hot: string | null = null;
+  private range = new THREE.Group();
 
   constructor() {
     this.earth = new THREE.ShaderMaterial({
@@ -112,7 +130,7 @@ export class Globe implements World {
           vec2 m=texture2D(uMap,vUv).rg;
           float land=smoothstep(.35,.65,m.r);
           float e=.0011; float h=relief(vUv);
-          vec2 g=vec2(relief(vUv+vec2(e,0.))-h, relief(vUv+vec2(0.,e))-h)/e*.011;
+          vec2 g=vec2(relief(vUv+vec2(e,0.))-h, relief(vUv+vec2(0.,e))-h)/e*.0042;
           vec3 east=normalize(cross(vec3(0.,1.,0.),N)), north=cross(N,east);
           vec3 Nl=normalize(N-(east*g.x+north*g.y)*land);
           float day=smoothstep(-.18,.55,dot(N,uSun));
@@ -180,6 +198,9 @@ export class Globe implements World {
 
   private pin(place: Place, T: number, size = 0.075) {
     const mesh = glow('#ffc46b', size, 1.5);
+    // Lights draw over the globe and are hidden by hand once they pass the horizon.
+    (mesh.material as THREE.ShaderMaterial).depthTest = false;
+    mesh.renderOrder = 5;
     toVec(place.lat, place.lng, 1.006, mesh.position);
     this.scene.add(mesh);
     this.pins.push({ place, pos: mesh.position.clone(), T, mesh, key: place.name });
@@ -207,10 +228,10 @@ export class Globe implements World {
       for (let i = 0; i <= N; i++) {
         const u = i / N;
         const v = j / N;
-        const lng = lerp(-113, -105.35, u);
+        const lng = lerp(-114, -106, u);
         const lat = lerp(35.5, 44.5, v);
         const edge = smooth(u, 0, 0.3) * smooth(1 - u, 0, 0.16) * smooth(v, 0, 0.2) * smooth(1 - v, 0, 0.2);
-        const h = -0.002 + edge * (0.006 + 0.05 * ridged(u * 5.5 + 2, v * 6.5, 5));
+        const h = -0.002 + edge * (0.004 + 0.036 * ridged(u * 3.1 + 2, v * 4.2, 4));
         const p = toVec(lat, lng, 1 + h);
         pos.push(p.x, p.y, p.z);
         if (i < N && j < N) {
@@ -229,10 +250,11 @@ export class Globe implements World {
         side: THREE.DoubleSide,
         vertexShader: `varying vec3 vN,vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
         fragmentShader: `varying vec3 vN,vP; uniform vec3 uSun,uA,uB; void main(){ vec3 N=normalize(vN); if(dot(N,vP)<0.) N=-N; float h=length(vP)-1.; float d=max(dot(N,uSun),0.);
-          vec3 c=mix(uA,uB,smoothstep(.018,.034,h)*smoothstep(.2,.7,dot(N,normalize(vP)))); c*=vec3(.1,.14,.22)+vec3(1.15,1.,.82)*d;
+          vec3 c=mix(uA,uB,smoothstep(.012,.022,h)*smoothstep(.3,.7,dot(N,normalize(vP)))); c*=.8+.32*smoothstep(.2,.8,sin(h*1500.+dot(vP,vec3(700.,0.,500.)))*.5+.5); c*=vec3(.1,.14,.22)+vec3(1.15,1.,.82)*d;
           float f=1.-exp(-max(length(vP-cameraPosition)-.08,0.)*3.2); gl_FragColor=vec4(mix(c,vec3(.2,.3,.44),f*.75),1.); }`,
       });
-    this.scene.add(new THREE.Mesh(g, stone('#4d5c66', '#e6edf2')));
+    this.range.add(new THREE.Mesh(g, stone('#4d5c66', '#e6edf2')));
+    this.scene.add(this.range);
 
     const base = toVec(BOULDER.lat, BOULDER.lng);
     const up = base.clone().normalize();
@@ -244,8 +266,8 @@ export class Globe implements World {
     const mat = stone('#8d6f62', '#b08d7c');
     const r = rng(11);
     for (let i = 0; i < 5; i++) {
-      const h = [0.02, 0.026, 0.031, 0.027, 0.019][i];
-      const w = h * 0.42;
+      const h = [0.02, 0.025, 0.029, 0.025, 0.018][i];
+      const w = h * [0.46, 0.36, 0.42, 0.34, 0.5][i];
       const s = new THREE.Shape();
       s.moveTo(-w, -0.006);
       s.lineTo(-w * 0.75, h * 0.45);
@@ -258,11 +280,11 @@ export class Globe implements World {
       const holder = new THREE.Group();
       m.rotation.x = -0.62;
       holder.rotation.y = Math.PI / 2;
-      holder.position.set(-0.012, 0, (i - 2) * 0.0165);
+      holder.position.set(-0.004, 0, (i - 2) * 0.0185);
       holder.add(m);
       g2.add(holder);
     }
-    this.scene.add(g2);
+    this.range.add(g2);
   }
 
   /** Tall lit stems for the projects, fanned out so the Colorado ones stay apart. */
@@ -284,6 +306,15 @@ export class Globe implements World {
     }
   }
 
+  /** A copy of the Earth for other skies. */
+  earthCopy() {
+    const m = this.earth.clone();
+    m.uniforms.uMap.value = this.earth.uniforms.uMap.value;
+    // Light the turned globe in world space.
+    m.vertexShader = m.vertexShader.replace('vP=position', 'vP=mat3(modelMatrix)*position');
+    return m;
+  }
+
   /** Nearest lit pin or project to a pointer position, in NDC. */
   pick(x: number, y: number, T: number): string | null {
     let best: string | null = null;
@@ -295,7 +326,7 @@ export class Globe implements World {
       const d = Math.hypot((v.x - x) * this.camera.aspect, v.y - y);
       if (d < bd) [bd, best] = [d, key];
     };
-    if (T > 46) this.stems.forEach((s) => test(s.key, s.light.position));
+    if (T > ACTS.globeEnd[0]) this.stems.forEach((s) => test(s.key, s.light.position));
     else this.pins.forEach((p) => T >= p.T && test(p.key, p.pos));
     return best;
   }
@@ -316,7 +347,7 @@ export class Globe implements World {
     if (narrow) dist = 1 + (dist - 1) * 1.35;
     const ox = narrow ? 0 : lerp(a.ox ?? 0, b.ox ?? 0, t);
 
-    const free = Math.max(smooth(T, 21.9, 22.3) * (1 - smooth(T, 23.5, 23.9)), smooth(T, 46.6, 47.2));
+    const free = Math.max(smooth(T, 21.9, 22.3) * (1 - smooth(T, 23.5, 23.9)), smooth(T, ACTS.globeEnd[0] + 1.2, ACTS.globeEnd[0] + 1.8));
     const s = this.spin;
     s.lng += s.vLng;
     s.lat = clamp(s.lat + s.vLat, -60, 50);
@@ -351,8 +382,10 @@ export class Globe implements World {
     const radial = cam.position.clone().normalize();
     const right = new THREE.Vector3(0, 1, 0).cross(radial).normalize();
     const upv = radial.clone().cross(right);
-    const target = right.clone().multiplyScalar(ox).lerp(toVec(BOULDER.lat + 0.3, BOULDER.lng, 1.021), tilt);
+    // On a phone the globe moves up to leave room for the list below it.
+    const target = right.clone().multiplyScalar(ox).lerp(toVec(BOULDER.lat - 1.1, BOULDER.lng, 1.012), tilt);
     cam.up.copy(upv).lerp(radial, tilt).normalize();
+    if (narrow) target.addScaledVector(upv, -0.95 * free);
     cam.lookAt(target);
 
     const sun = this.earth.uniforms.uSun.value as THREE.Vector3;
@@ -368,9 +401,11 @@ export class Globe implements World {
       const pulse = this.hot === p.key || this.focus?.name === p.key ? 1.9 : 1;
       const near = clamp((cam.position.distanceTo(p.pos) - 0.05) / 1.1, 0.16, 1);
       p.mesh.scale.setScalar(Math.max(0.001, on * pulse * near * (1 + 2.2 * Math.max(0, 1 - Math.abs(T - p.T) * 5) * on)));
-      p.mesh.visible = on > 0 && !(tilt > 0.5 && p.key !== 'Boulder');
+      p.mesh.visible = on > 0 && !(tilt > 0.5 && p.key !== 'Boulder') && p.pos.dot(cam.position) > 1.0;
     });
-    const grow = smooth(T, 45.9, 47);
+    // Seen from far away the exaggerated mountains look silly, so they sink.
+    this.range.scale.setScalar(lerp(1, 0.93, smooth(dist, 1.35, 2)));
+    const grow = smooth(T, ACTS.globeEnd[0] + 0.5, ACTS.globeEnd[0] + 1.6);
     this.stems.forEach((st) => {
       st.group.visible = grow > 0;
       st.light.scale.setScalar(Math.max(0.001, grow * (st.key === this.hot ? 2 : 1)));

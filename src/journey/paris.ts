@@ -45,7 +45,7 @@ export class Paris implements World {
   constructor() {
     const { env, scene } = this;
     env.uFogFall.value = 0.05;
-    scene.add(sky(env, 400, 'float st=step(.9972,hash21(floor(d.xz/(abs(d.y)+.25)*90.)))*smoothstep(.12,.4,d.y); c+=st*(1.-smoothstep(.05,.2,uFog.r))*.6;'));
+    scene.add(sky(env, 400, 'float st=step(.9982,hash21(floor(d.xz/(abs(d.y)+.25)*210.)+.37))*smoothstep(.12,.4,d.y); c+=st*(1.-smoothstep(.05,.2,uFog.r))*.6;'));
     this.terrain();
     this.city();
     this.eiffel();
@@ -58,7 +58,7 @@ export class Paris implements World {
     const f = WIN_FWD;
     const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     this.pos = new THREE.CatmullRomCurve3(
-      [P(-66, 44, 34), P(-61, 34, 25), P(-52, 14, 8), P(-40, 2.6, seine(-40)), P(-30, 1.1, seine(-30)), P(-19, 1.0, seine(-19)), P(-8, 1.1, seine(-8)), P(1.5, 1.5, 1.6), P(4, 1.65, 6.2), P(4, 1.65, 8), P(5.5, 3.6, 7.6), P(8, 8.5, -2), P(11, 9.5, -16), P(16.5, 8, -29), W.clone().addScaledVector(f, 1.6), W.clone().addScaledVector(f, -1.4), W.clone().addScaledVector(f, -3.5)],
+      [P(-66, 44, 34), P(-61, 34, 25), P(-52, 14, 8), P(-40, 2.6, seine(-40)), P(-30, 1.1, seine(-30)), P(-19, 1.0, seine(-19)), P(-8, 1.1, seine(-8)), P(1.5, 1.5, 1.6), P(4, 1.65, 6.2), P(4, 1.65, 8), P(5.5, 3.6, 7.6), P(8, 8.5, -2), P(11, 9.5, -16), P(16.5, 8, -29), W.clone().addScaledVector(f, 1.6), W.clone().addScaledVector(f, -1.4), W.clone().addScaledVector(f, -2.45)],
       false,
       'centripetal',
     );
@@ -301,12 +301,13 @@ export class Paris implements World {
     x.arc(1024, 820, 119, Math.PI, 0);
     x.lineTo(1143, 1024);
     x.fill();
-    x.fillStyle = '#4a3b2c';
-    x.font = '600 62px "Bricolage Grotesque Variable", Georgia, serif';
-    x.textAlign = 'center';
-    x.fillText('Sciences Po', 1024, 692);
     x.fillStyle = '#c4b89d';
-    x.fillRect(0, 612, 2048, 20);
+    x.fillRect(0, 586, 2048, 100);
+    x.fillStyle = '#e6142d';
+    x.font = '750 84px "Mulish Variable", sans-serif';
+    x.textAlign = 'center';
+    x.fillText('SciencesPo', 1024, 661);
+    x.fillStyle = '#c4b89d';
     x.fillRect(0, 0, 2048, 34);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -314,7 +315,7 @@ export class Paris implements World {
     const facade = this.mat({
       uniforms: { uTex: { value: tex } },
       decl: 'uniform sampler2D uTex;',
-      frag: `if(vNl.z<-.5){ vec3 t=texture2D(uTex,vec2(1.-vUv.x,vUv.y)).rgb; t=texture2D(uTex,vUv).rgb; col=t; float gl=smoothstep(.12,.05,t.r)*step(.02,t.b); emi=vec3(1.,.7,.38)*gl*(.1+.8*uNight); } else col=vec3(.7,.64,.54); col=mix(col,vec3(.93),uPaper);`,
+      frag: `if(vNl.z<-.5){ vec3 t=texture2D(uTex,vUv).rgb; col=t; float gl=smoothstep(.12,.05,t.r)*step(.02,t.b); emi=vec3(1.,.7,.38)*gl*.85*uNight; } else col=vec3(.7,.64,.54); col=mix(col,vec3(.93),uPaper);`,
     });
     const b = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.7, 2.2), facade);
     b.position.set(SCIPO.x, 0.5 + 1.35, SCIPO.y + 1.1);
@@ -397,7 +398,7 @@ export class Paris implements World {
       const x = 12.6 + Math.cos(a) * d;
       const z = -39.4 + Math.sin(a) * d * 0.8;
       if (Math.abs(x - 12) < 1.9 || Math.hypot(x - BASILICA.x, z - BASILICA.z) < 3.4) continue;
-      const s2 = 0.34 + r() * 0.34;
+      const s2 = 0.22 + r() * 0.24;
       trees.push(trs(x, ground(x, z) + s2 * 0.9, z, s2, s2 * 1.25, s2, r() * 6));
     }
     this.scene.add(instanced(new THREE.IcosahedronGeometry(1, 2), this.mat({ vert: 'p*=.82+.34*vnoise(p.xy*2.6+vId*30.+p.z*2.);', frag: `col=mix(vec3(.15,.2,.14),vec3(.27,.31,.19),vId)*(.7+.5*vnoise(vL.xy*7.)); col=mix(col,vec3(.9),uPaper);` }), trees));
@@ -465,13 +466,13 @@ export class Paris implements World {
     u.uLiqAmt.value = 1 - smooth(t, 0.14, 0.24);
     mixColor(env.uFog.value, '#c8ccce', '#1b2947', night).lerp(new THREE.Color('#e9ebec'), paper);
     mixColor(env.uSkyTop.value, '#8ea3b5', '#0d1730', night).lerp(new THREE.Color('#dfe4e8'), paper);
-    mixColor(env.uSunCol.value, '#fff0d6', '#26365a', night);
+    mixColor(env.uSunCol.value, '#fff0d6', '#26365a', night).multiplyScalar(lerp(1.3, 1, Math.max(night, paper)));
     mixColor(env.uAmb.value, '#8f9aa6', '#2a3a5c', night);
     const dusk = smooth(t, 0.46, 0.6) * (1 - smooth(t, 0.66, 0.82));
     (env.uFog.value as THREE.Color).lerp(new THREE.Color('#d79a78'), dusk * 0.6);
     env.uGlow.value = 0.22 * (1 - night);
     env.uFogDen.value = lerp(lerp(0.03, 0.011, paper), 0.02, night);
-    env.uSun.value.set(-0.7, lerp(0.55, 0.2, smooth(t, 0.4, 0.65)), 0.35).normalize();
+    env.uSun.value.set(-0.7, lerp(0.55, 0.2, smooth(t, 0.4, 0.65)), -0.5).normalize();
 
     const cam = this.camera;
     const c = t;

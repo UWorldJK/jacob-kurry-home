@@ -119,7 +119,7 @@ export function envMat(env: Env, o: MatOpts = {}) {
           vScale=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
           vId=fract(sin(dot(instanceMatrix[3].xz,vec2(12.98,78.23)))*43758.5);
         #endif
-        ${o.vert ?? ''}
+        { ${o.vert ?? ''} }
         vec4 w=M*vec4(p,1.); vW=w.xyz; vL=p; vNl=n; vUv=uv;
         vN=normalize(mat3(M)*(n/(vScale*vScale)));
         gl_Position=projectionMatrix*viewMatrix*w;
@@ -130,7 +130,7 @@ export function envMat(env: Env, o: MatOpts = {}) {
       void main(){
         vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
         vec3 col=uColor, emi=vec3(0.); float alpha=1.;
-        ${o.frag ?? ''}
+        { ${o.frag ?? ''} }
         float d=max(dot(N,uSun),0.);
         vec3 lit=col*(uAmb*(.62+.38*N.y)+uSunCol*d)+emi;
         vec3 ray=vW-cameraPosition; float dist=length(ray);

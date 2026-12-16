@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { ACTS } from './story';
 import { envMat, fbm, instanced, lerp, makeEnv, mixColor, range, ridged, routeMat, sky, smooth, trs, type Input, type World } from './util';
 
-const R = 37;
+const R = 27;
 function height(x: number, z: number) {
   const r = Math.hypot(x, z);
   const core = smooth(1 - r / 34);
   const ring = smooth(r, 56, 100);
   const rg = ridged(x * 0.042 + 5.2, z * 0.042 + 1.7, 7);
-  return fbm(x * 0.07, z * 0.07) * 2.6 + core * (3 + rg * 27) + ring * (4 + rg * 24) + rg * 2.4;
+  return fbm(x * 0.07, z * 0.07) * 2.6 + core * (4 + rg * 38) + ring * (4 + rg * 24) + rg * 2.4;
 }
 const trailR = (a: number) => R + Math.sin(a * 3) * 1.8 + Math.sin(a * 7 + 1) * 0.8;
 
@@ -22,7 +22,7 @@ export class Annapurna implements World {
 
   constructor() {
     const { env, scene } = this;
-    env.uFogDen.value = 0.0135;
+    env.uFogDen.value = 0.0078;
     env.uFogFall.value = 0.085;
     env.uFogBase.value = 2;
     env.uGlow.value = 0.3;
@@ -35,7 +35,7 @@ export class Annapurna implements World {
       new THREE.Mesh(
         g,
         envMat(env, {
-          frag: `float n=fbm(vW.xz*.55); float s=smoothstep(.5,.72,N.y+(n-.5)*.5)*smoothstep(5.,10.,vW.y+n*5.);
+          frag: `float n=fbm(vW.xz*.55); float s=smoothstep(.52,.68,N.y+(n-.5)*.55)*smoothstep(5.,10.,vW.y+n*5.);
             vec3 rock=mix(vec3(.16,.18,.21),vec3(.34,.34,.35),n); vec3 low=mix(vec3(.2,.24,.21),vec3(.33,.33,.27),fbm(vW.xz*1.4));
             col=mix(mix(low,rock,smoothstep(4.,9.,vW.y)),vec3(.9,.94,.98),s);`,
         }),
@@ -48,16 +48,16 @@ export class Annapurna implements World {
       const r = trailR(a);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      pts.push(new THREE.Vector3(x, height(x, z) + 0.16, z));
+      pts.push(new THREE.Vector3(x, height(x, z) + 0.3, z));
     }
-    this.trail = routeMat('#ffc46b', 1.2);
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 900, 0.075, 5), this.trail));
+    this.trail = routeMat('#ffc46b', 1.5);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 900, 0.11, 5), this.trail));
 
     const cams: THREE.Vector3[] = [];
     for (let i = 0; i <= 14; i++) {
       const u = i / 14;
       const a = lerp(-0.95, 2.75, u);
-      const r = lerp(54, 45, smooth(u));
+      const r = lerp(56, 47, smooth(u));
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       cams.push(new THREE.Vector3(x, Math.max(height(x, z) + 2.4, lerp(17, 6.5, smooth(u, 0, 0.75))), z));
@@ -114,14 +114,15 @@ export class Annapurna implements World {
     mixColor(env.uFog.value, '#93a3bd', '#cfdbe6', d);
     mixColor(env.uSkyTop.value, '#51699a', '#6f9cca', d);
     mixColor(env.uSunCol.value, '#ffab78', '#fff0d8', d);
-    mixColor(env.uAmb.value, '#5b6f98', '#8fa6c4', d);
+    mixColor(env.uAmb.value, '#5b6f98', '#7d95b8', d);
+    env.uSunCol.value.multiplyScalar(1.35);
     const sa = lerp(-2.3, 0.6, t);
     env.uSun.value.set(Math.cos(sa), lerp(0.2, 0.75, d), Math.sin(sa)).normalize();
     this.trail.uniforms.uP.value = range(t, 0.12, 0.95);
     const cam = this.camera;
     this.path.getPoint(smooth(t, -0.1, 1.06), cam.position);
     cam.position.y += input.y * 0.5;
-    const look = new THREE.Vector3(0, lerp(9, 11.5, t), 0);
+    const look = new THREE.Vector3(0, lerp(9, 13, t), 0);
     look.x += input.x * 3 * Math.sin(Math.atan2(cam.position.z, cam.position.x));
     cam.lookAt(look);
   }
