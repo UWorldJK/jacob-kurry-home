@@ -1,4 +1,3 @@
-import '@fontsource-variable/bricolage-grotesque/index.css';
 import '@fontsource-variable/mulish/index.css';
 import './journey.css';
 import Lenis from 'lenis';
@@ -460,5 +459,5 @@ const begin = () => {
   document.documentElement.classList.add('ready');
 };
 history.scrollRestoration = 'manual';
-void document.fonts.load('600 40px "Bricolage Grotesque Variable"').finally(begin);
+begin();
 if (import.meta.env.DEV) Object.assign(window, { journey: { goto, renderer, get T() { return T; } } });
