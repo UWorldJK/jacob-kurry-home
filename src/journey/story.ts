@@ -53,7 +53,7 @@ export type Beat = {
 export const BEATS: Beat[] = [
   { at: [-2, 1.2], pos: 'low-left', title: "I'm Jacob. This starts in Boulder.", body: 'Scroll to leave.' },
   { at: [1.7, 4.9], pos: 'left', size: 'mid', title: 'After graduating high school, I decided I wanted to see more of the world, so I went to India.' },
-  { at: [5.6, 6.9], pos: 'top-left', title: 'Ten days of silence.', body: 'Stop scrolling for a moment.' },
+  { at: [5.6, 7.4], pos: 'top-left', size: 'mid', title: 'Ten days of silence.', body: 'I went to do a 10-day silent Vipassana retreat. Stop scrolling for a moment.' },
   { at: [10.1, 11.7], pos: 'top-left', ink: 'dark', title: 'Then Nepal, and the trails around Annapurna.' },
   { at: [12.6, 14.1], pos: 'low-left', size: 'mid', title: 'Placeholder: what you remember from the trail.' },
   { at: [14.9, 15.6], pos: 'left', title: "I haven't stopped since." },
